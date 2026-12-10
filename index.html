@@ -104,8 +104,18 @@ svg{display:block}
 
 /* composer */
 .dock{padding:0 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent)}
-.composer{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:8px 8px 8px 20px;transition:border-color .25s,box-shadow .25s}
+.composer{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:8px 8px 8px 12px;transition:border-color .25s,box-shadow .25s}
 .composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(143,132,255,.14)}
+
+/* file upload styles */
+.attach{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background .2s,color .2s}
+.attach:hover{background:var(--surface2);color:var(--text)}
+.previews{display:none;gap:8px;padding:8px 10px;overflow-x:auto;max-width:760px;margin:0 auto;}
+.previews.has-items{display:flex;}
+.preview{position:relative;width:64px;height:64px;border-radius:12px;border:1px solid var(--line);overflow:hidden;flex:none;background:var(--bg);}
+.preview img{width:100%;height:100%;object-fit:cover;}
+.preview .x{position:absolute;top:2px;right:2px;width:20px;height:20px;background:rgba(0,0,0,0.6);border-radius:50%;display:grid;place-items:center;color:white;font-size:12px;cursor:pointer;backdrop-filter:blur(4px);}
+
 textarea{flex:1;resize:none;background:none;border:0;color:var(--text);font:inherit;line-height:1.5;padding:9px 0;max-height:200px;outline:0}
 textarea::placeholder{color:var(--muted)}
 .send{flex:none;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#14122a;display:grid;place-items:center;transition:transform .25s var(--ease),opacity .25s,background .25s}
@@ -175,7 +185,8 @@ textarea:focus-visible{outline:0}
 .newchat,.settings-btn{padding:14px;font-size:16px}
 .item{padding:13px 12px}.item span{font-size:16px}
 .model{font-size:15.5px;padding:10px 38px 10px 16px}
-.thread{max-width:820px;padding-bottom:32vh}
+/* FIXED: Removed the massive 32vh padding here */
+.thread{max-width:820px;padding-bottom:24px;}
 .msg{animation:pop .55s cubic-bezier(.34,1.56,.64,1);scroll-margin-top:12px}
 .msg.user{transform-origin:right bottom}
 @keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
@@ -198,7 +209,7 @@ textarea:focus-visible{outline:0}
 @keyframes settle{0%{filter:drop-shadow(0 0 10px rgba(var(--acc),.7))}100%{filter:none}}
 .spk{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--accent);pointer-events:none;animation:spk .85s var(--ease) forwards}
 @keyframes spk{to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
-.composer{padding:10px 10px 10px 22px}
+.composer{padding:10px 10px 10px 12px}
 .composer:focus-within{box-shadow:0 0 0 4px rgba(var(--acc),.16),0 8px 40px rgba(var(--acc),.12)}
 .composer.busy{border-color:var(--accent);animation:glow 1.8s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 0 6px rgba(var(--acc),.18)}}
@@ -267,7 +278,11 @@ textarea:focus-visible{outline:0}
     <div class="scroll" id="scroll"><div id="view"></div></div>
     <button class="jump" id="jump" aria-label="Scroll to bottom"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
     <div class="dock">
+      <div class="previews" id="previews"></div>
       <div class="composer">
+        <button class="attach" id="attachBtn" aria-label="Attach files">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
         <textarea id="input" rows="1" placeholder="Message Dizzy AI…" aria-label="Message"></textarea>
         <button class="send" id="send" aria-label="Send" disabled>
           <svg class="i-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -278,6 +293,8 @@ textarea:focus-visible{outline:0}
     </div>
   </main>
 </div>
+
+<input type="file" id="fileInput" multiple accept="image/*" style="display:none;">
 
 <div class="scrim" id="scrim">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
@@ -319,6 +336,9 @@ let cfg = Object.assign({ key: "", model: DEFAULT_MODELS[0], system: DEFAULT_SYS
 let models = store.get("dizzy2.models", DEFAULT_MODELS);
 let activeId = store.get("dizzy2.active", null);
 let busy = false, ctrl = null, paintQueued = false;
+
+// New file attachment variable
+let currentAttachments = [];
 
 const saveChats = () => store.set("dizzy2.chats", chats);
 const saveCfg = () => store.set("dizzy2.cfg", cfg);
@@ -441,7 +461,26 @@ function msgEl(m, i, chat) {
   if (m.role === "user") {
     d.className = "msg user";
     d.innerHTML = '<div class="bubble"></div>';
-    d.firstChild.textContent = m.content;
+    if (m.attachments && m.attachments.length) {
+        const wrap = document.createElement("div");
+        wrap.style.display = "flex";
+        wrap.style.gap = "8px";
+        wrap.style.marginBottom = "8px";
+        wrap.style.flexWrap = "wrap";
+        m.attachments.forEach(a => {
+            const img = document.createElement("img");
+            img.src = a.data;
+            img.style.width = "100px";
+            img.style.borderRadius = "8px";
+            wrap.appendChild(img);
+        });
+        d.firstChild.appendChild(wrap);
+    }
+    if(m.content) {
+      const textNode = document.createElement("div");
+      textNode.textContent = m.content;
+      d.firstChild.appendChild(textNode);
+    }
   } else {
     d.className = "msg ai";
     d.innerHTML = '<div class="av">' + SPIRAL + '</div><div class="body"><div class="md"></div><div class="status"></div><div class="acts"></div></div>';
@@ -521,7 +560,7 @@ function setBusy(b) {
   const s = $("#send");
   s.classList.toggle("stop", b); $(".composer").classList.toggle("busy", b);
   s.setAttribute("aria-label", b ? "Stop" : "Send");
-  s.disabled = !b && !$("#input").value.trim();
+  s.disabled = !b && !$("#input").value.trim() && currentAttachments.length === 0;
 }
 function schedulePaint() {
   if (paintQueued) return;
@@ -546,7 +585,18 @@ function friendly(status, detail) {
 
 async function stream(chat) {
   const idx = chat.messages.length - 1, msg = chat.messages[idx];
-  const history = chat.messages.slice(0, -1).filter(m => m.content).map(m => ({ role: m.role, content: m.content }));
+  
+  // Updated history mapping to handle Vision API formatting
+  const history = chat.messages.slice(0, -1).filter(m => m.content || (m.attachments && m.attachments.length)).map(m => {
+    if (m.attachments && m.attachments.length) {
+        const contentArr = [];
+        if (m.content) contentArr.push({ type: "text", text: m.content });
+        m.attachments.forEach(a => contentArr.push({ type: "image_url", image_url: { url: a.data } }));
+        return { role: m.role, content: contentArr };
+    }
+    return { role: m.role, content: m.content };
+  });
+
   const body = { model: cfg.model, stream: true, temperature: cfg.temp, messages: (cfg.system.trim() ? [{ role: "system", content: cfg.system.trim() }] : []).concat(history) };
   ctrl = new AbortController();
   let first = true, ok = false;
@@ -601,16 +651,28 @@ async function stream(chat) {
 
 async function send(text) {
   text = (text || "").trim();
-  if (!text || busy) return;
+  if ((!text && currentAttachments.length === 0) || busy) return;
   sfx.unlock();
   if (!cfg.key) { openSettings(); return; }
   let chat = active(), fresh = false;
+  
   if (!chat) {
-    chat = { id: uid(), title: text.length > 40 ? text.slice(0, 40).trim() + "…" : text, messages: [] };
+    let title = text;
+    if (!title && currentAttachments.length > 0) title = "Image attachment";
+    chat = { id: uid(), title: title.length > 40 ? title.slice(0, 40).trim() + "…" : title, messages: [] };
     chats.unshift(chat); activeId = chat.id; store.set("dizzy2.active", activeId); fresh = true;
   }
   const n = chat.messages.length;
-  chat.messages.push({ role: "user", content: text }, { role: "assistant", content: "" });
+  
+  // Attach images to the message
+  const msgObj = { role: "user", content: text };
+  if (currentAttachments.length > 0) {
+      msgObj.attachments = [...currentAttachments];
+      currentAttachments = [];
+      renderPreviews();
+  }
+  
+  chat.messages.push(msgObj, { role: "assistant", content: "" });
   $("#input").value = ""; autosize(); saveChats(); renderList();
   sfx.send(); buzz(12); pinnedOff = false;
   const thread = view.querySelector(".thread");
@@ -708,7 +770,7 @@ function buildSettings() {
 
 /* ---------- ui wiring ---------- */
 const input = $("#input");
-function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; if (!busy) $("#send").disabled = !input.value.trim(); }
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; if (!busy) $("#send").disabled = !input.value.trim() && currentAttachments.length === 0; }
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); } });
 $("#send").onclick = () => { if (busy) { if (ctrl) ctrl.abort(); } else send(input.value); };
@@ -750,6 +812,43 @@ view.addEventListener("click", e => {
     navigator.clipboard.writeText(chat.messages[i].content).then(() => { a.textContent = "Copied"; setTimeout(() => a.textContent = "Copy", 1500); });
   }
 });
+
+/* ---------- file upload logic ---------- */
+const fileInput = $("#fileInput");
+$("#attachBtn").onclick = () => fileInput.click();
+
+fileInput.onchange = e => {
+  const files = Array.from(e.target.files);
+  files.forEach(f => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      currentAttachments.push({ name: f.name, data: ev.target.result });
+      renderPreviews();
+    };
+    reader.readAsDataURL(f);
+  });
+  fileInput.value = "";
+};
+
+function renderPreviews() {
+  const pv = $("#previews");
+  pv.innerHTML = "";
+  if (currentAttachments.length > 0) pv.classList.add("has-items");
+  else pv.classList.remove("has-items");
+
+  currentAttachments.forEach((a, i) => {
+    const d = document.createElement("div");
+    d.className = "preview";
+    d.innerHTML = `<img src="${a.data}"><button class="x" data-i="${i}">✕</button>`;
+    d.querySelector(".x").onclick = () => {
+      currentAttachments.splice(i, 1);
+      renderPreviews();
+      autosize(); // Update send button state
+    };
+    pv.appendChild(d);
+  });
+  autosize(); // Update send button state
+}
 
 /* ---------- boot ---------- */
 if (activeId && !active()) activeId = null;
