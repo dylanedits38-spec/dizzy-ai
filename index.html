@@ -36,6 +36,9 @@ code{font-family:ui-monospace,monospace;font-size:.9em}
 th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 .act{color:var(--muted);font-size:14px;padding:4px 14px 4px 0}
 .err{color:#ff7b8a}
+.note{color:var(--muted);font-size:14px}
+.src{color:var(--muted);font-size:13px;line-height:1.5;margin:2px 0 6px}
+.src a{display:inline-block;margin-right:12px}
 .hero{text-align:center;margin-top:14vh}
 .dots{color:var(--muted);animation:blink .8s infinite alternate}
 @keyframes blink{to{opacity:.3}}
@@ -94,6 +97,13 @@ dialog input:not([type=checkbox]),dialog textarea{width:100%;background:var(--bg
   <label for="key">Groq API key</label>
   <input id="key" type="password" placeholder="gsk_…" autocomplete="off">
   <small>Stays on this device and is only sent to api.groq.com.</small>
+  <label for="tav">Tavily API key (live web search)</label>
+  <input id="tav" type="password" placeholder="tvly-…" autocomplete="off">
+  <small>Free at app.tavily.com, no card needed. Only sent to api.tavily.com.</small>
+  <label for="exa">Exa API key (backup search)</label>
+  <input id="exa" type="password" placeholder="Exa key" autocomplete="off">
+  <small>Free at dashboard.exa.ai. Used when Tavily runs out or fails. Wikipedia is the last fallback and needs no key.</small>
+  <label><input id="search" type="checkbox"> Search the web when needed</label>
   <label for="sys">Personality</label>
   <textarea id="sys" rows="4"></textarea>
   <label for="temp">Creativity</label>
@@ -122,14 +132,16 @@ const NO_TEXT = "(The user sent this image with no message. React to it naturall
 
 /* same storage names as before, so your key and chats carry over */
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (n, x) => n === "full" ? undefined : x)); } catch {} };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (n, x) => n === "full" || n === "status" ? undefined : x)); } catch {} };
 let chats = get("dizzy2.chats", []), activeId = get("dizzy2.active", null);
-const cfg = Object.assign({ key: "", model: TEXT_MODELS[0], system: SYS, temp: 0.7, sound: true }, get("dizzy2.cfg", {}));
+const cfg = Object.assign({ key: "", tavily: "", exa: "", search: true, model: TEXT_MODELS[0], system: SYS, temp: 0.7, sound: true }, get("dizzy2.cfg", {}));
 if (/^llama-3\.[13]-/.test(cfg.model)) cfg.model = TEXT_MODELS[0];
 let pics = [], ctrl = null, audio;
 const active = () => chats.find(c => c.id === activeId);
 const save = () => { put("dizzy2.chats", chats); put("dizzy2.active", activeId); put("dizzy2.cfg", cfg); };
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const today = () => new Date().toLocaleDateString("en-US", { dateStyle: "full" });
+const headers = () => ({ "Content-Type": "application/json", Authorization: "Bearer " + cfg.key });
 
 function beep(f) {
   if (!cfg.sound) return;
@@ -175,15 +187,17 @@ function md(src) {
 /* only the chat area ever scrolls, so the screen can't get pushed up */
 const log = $("#log");
 const near = () => log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+const dots = t => `<span class="dots">${esc(t)}</span>`;
+const sources = s => s?.length ? `<div class="src">${s.map((x, i) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">[${i + 1}] ${esc((x.title || x.url).slice(0, 50))}</a>`).join("")}</div>` : "";
 function render(stick = true) {
   const msgs = active()?.messages || [];
   log.innerHTML = !msgs.length ? '<div class="hero"><svg width="96" height="96"><use href="#sp"/></svg><h2>What are we figuring out?</h2></div>' :
     msgs.map((m, i) => {
       if (m.role === "user") return `<div class="u">${(m.attachments || []).map(a => `<img src="${a.data}">`).join("")}${m.attachments ? "<br>" : ""}${esc(m.content.trim())}</div>`;
       const last = i === msgs.length - 1;
-      const body = m.content ? md(m.content) : ctrl && last ? '<span class="dots">Thinking…</span>' : "";
+      const body = m.content ? md(m.content) : ctrl && last ? dots(m.status || "Thinking…") : "";
       const acts = ctrl && last ? "" : `<button class="act" data-a="copy" data-i="${i}">Copy</button>${last ? '<button class="act" data-a="redo">Regenerate</button>' : ""}`;
-      return `<div class="a">${body}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${acts}</div>`;
+      return `<div class="a">${body}${sources(m.sources)}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${acts}</div>`;
     }).join("");
   if (stick) log.scrollTop = log.scrollHeight;
   $("#list").innerHTML = chats.map(c => `<div class="row"><button data-open="${c.id}">${c.id === activeId ? "• " : ""}${esc(c.title)}</button><button class="ib" data-del="${c.id}" aria-label="Delete chat">✕</button></div>`).join("");
@@ -199,6 +213,82 @@ function grow() {
   setSend();
 }
 
+/* ---------- rate-limit retries ---------- */
+const sleep = ms => new Promise((ok, no) => {
+  const t = setTimeout(ok, ms);
+  ctrl.signal.addEventListener("abort", () => { clearTimeout(t); no(new DOMException("Aborted", "AbortError")); }, { once: true });
+});
+async function groqFetch(body, say) {
+  for (let n = 0; ; n++) {
+    const res = await fetch(API + "/chat/completions", { method: "POST", signal: ctrl.signal, headers: headers(), body: JSON.stringify(body) });
+    if (res.status !== 429 || n >= 4) return res;
+    const wait = Math.min(8000, Math.max(1500 * (n + 1), (parseFloat(res.headers.get("retry-after")) || 0) * 1000));
+    say(`Rate limited, retrying (${n + 1}/4)…`);
+    await sleep(wait);
+  }
+}
+
+/* ---------- live web search: Tavily, then Exa, then Wikipedia ---------- */
+async function planSearch(history, say) {
+  try {
+    const ctx = history.slice(-4).filter(m => m.content).map(m => ({ role: m.role, content: m.content.slice(0, 600) }));
+    const res = await groqFetch({
+      model: TEXT_MODELS[1], temperature: 0, max_completion_tokens: 400, reasoning_effort: "low",
+      messages: [{ role: "system", content: `Today is ${today()}. Decide whether the user's last message needs fresh information from the web: recent news, the latest version/season/update of something, new releases, prices, scores, or anything that changes over time or may have happened after 2024. If yes, reply with ONLY one short search query. If not (casual chat, code, math, general knowledge), reply with ONLY: NONE` }, ...ctx]
+    }, say);
+    if (!res.ok) return null;
+    const q = ((await res.json()).choices?.[0]?.message?.content || "").trim().replace(/^["']|["']$/g, "");
+    return !q || /^none\b/i.test(q) ? null : q.slice(0, 200);
+  } catch (e) { if (e.name === "AbortError") throw e; return null; }
+}
+const httpErr = r => new Error([401, 403].includes(r.status) ? "key rejected" : [402, 429, 432].includes(r.status) ? "limit reached" : "error " + r.status);
+async function searchTavily(q) {
+  const res = await fetch("https://api.tavily.com/search", {
+    method: "POST", signal: ctrl.signal,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + cfg.tavily },
+    body: JSON.stringify({ query: q, max_results: 5, search_depth: "basic" })
+  });
+  if (!res.ok) throw httpErr(res);
+  return ((await res.json()).results || []).map(r => ({ title: r.title, url: r.url, content: r.content }));
+}
+async function searchExa(q) {
+  const res = await fetch("https://api.exa.ai/search", {
+    method: "POST", signal: ctrl.signal,
+    headers: { "Content-Type": "application/json", "x-api-key": cfg.exa },
+    body: JSON.stringify({ query: q, numResults: 5, type: "auto", contents: { text: { maxCharacters: 700 } } })
+  });
+  if (!res.ok) throw httpErr(res);
+  return ((await res.json()).results || []).map(r => ({ title: r.title, url: r.url, content: r.text }));
+}
+async function searchWiki(q) {
+  const res = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exchars=700&gsrsearch=" + encodeURIComponent(q), { signal: ctrl.signal });
+  if (!res.ok) throw httpErr(res);
+  const pages = Object.values((await res.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
+  return pages.map(p => ({ title: p.title + " (Wikipedia)", url: "https://en.wikipedia.org/?curid=" + p.pageid, content: p.extract }));
+}
+async function webSearch(q) {
+  const tries = [];
+  if (cfg.tavily) tries.push(["Tavily", searchTavily]);
+  if (cfg.exa) tries.push(["Exa", searchExa]);
+  tries.push(["Wikipedia", searchWiki]);
+  const notes = [];
+  for (const [name, fn] of tries) {
+    try {
+      const results = await fn(q);
+      if (results.length) { if (notes.length) notes.push(`Used ${name} instead.`); return { results, notes }; }
+      notes.push(`${name} found nothing.`);
+    } catch (e) {
+      if (e.name === "AbortError") throw e;
+      notes.push(`${name}: ${e.message === "Failed to fetch" ? "couldn’t connect" : e.message}.`);
+    }
+  }
+  return { results: [], notes };
+}
+function pin() {
+  const u = [...log.querySelectorAll(".u")].pop();
+  if (u) log.scrollTop += u.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+}
+
 async function reply(chat) {
   const history = chat.messages.slice();
   const msg = { role: "assistant", content: "" };
@@ -212,21 +302,36 @@ async function reply(chat) {
       ...m.attachments.slice(0, 3).map(a => ({ type: "image_url", image_url: { url: a.full || a.data } }))
     ]
   }));
-  const body = {
-    model: pic ? VISION : cfg.model, stream: true, temperature: pic ? 0.6 : cfg.temp,
-    messages: [{ role: "system", content: cfg.system + (pic ? "\n\n" + RULES : "") }, ...list],
-    ...(pic && { reasoning_effort: "low", reasoning_format: "hidden", max_completion_tokens: 3000 })
-  };
-  ctrl = new AbortController(); setSend(); render();
+  ctrl = new AbortController(); msg.status = pic ? "Looking at your image…" : "Thinking…"; setSend(); render(false);
   const el = log.lastElementChild;
+  el.style.minHeight = log.clientHeight * 0.75 + "px"; pin();
+  const say = t => { msg.status = t; if (!msg.content) el.innerHTML = dots(t); };
   try {
-    const res = await fetch(API + "/chat/completions", {
-      method: "POST", signal: ctrl.signal,
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + cfg.key },
-      body: JSON.stringify(body)
-    });
+    let extra = "";
+    if (!pic && cfg.search) {
+      say("Deciding if I need to search…");
+      const q = await planSearch(history, say);
+      if (q) {
+        say("Searching the web for “" + q + "”…");
+        const { results, notes } = await webSearch(q);
+        if (results.length) {
+          msg.sources = results.map(r => ({ title: r.title, url: r.url }));
+          extra = `\n\nToday is ${today()}. Live web search results for "${q}":\n` +
+            results.map((r, i) => `[${i + 1}] ${r.title} (${r.url})\n${(r.content || "").slice(0, 700)}`).join("\n\n") +
+            "\n\nUse these results for current facts and prefer them over your older knowledge. Cite sources like [1]. If they don't answer the question, say so.";
+          say("Reading the results…");
+        }
+        if (notes.length) msg.note = notes.join(" ") + (results.length ? "" : " Answered without web search.");
+      }
+    }
+    const body = {
+      model: pic ? VISION : cfg.model, stream: true, temperature: pic ? 0.6 : cfg.temp,
+      messages: [{ role: "system", content: cfg.system + (pic ? "\n\n" + RULES : "") + extra }, ...list],
+      ...(pic && { reasoning_effort: "low", reasoning_format: "hidden", max_completion_tokens: 3000 })
+    };
+    const res = await groqFetch(body, say);
     if (!res.ok) throw new Error(res.status === 401 ? "Groq rejected the API key. Check Settings."
-      : res.status === 429 ? "Rate limit reached. Wait a moment and try again."
+      : res.status === 429 ? "Rate limit reached. Please try again."
       : (await res.json().catch(() => null))?.error?.message || "Groq error " + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -237,19 +342,18 @@ async function reply(chat) {
       const lines = buf.split("\n"); buf = lines.pop();
       for (const l of lines) { try { msg.content += JSON.parse(l.slice(5)).choices[0].delta.content || ""; } catch {} }
       if (msg.content) {
-        const stick = near();
-        el.innerHTML = md(msg.content);
-        if (stick) log.scrollTop = log.scrollHeight;
+        const coding = (msg.content.split("```").length - 1) % 2 === 1;
+        el.innerHTML = md(msg.content) + (coding ? dots("Writing your code…") : "");
       }
     }
     beep(880); navigator.vibrate?.(20);
   } catch (e) {
     if (e.name !== "AbortError") msg.error = e.message === "Failed to fetch" ? "Couldn’t reach Groq. Check your connection." : e.message;
   }
-  ctrl = null;
+  ctrl = null; delete msg.status;
   if (!msg.content && !msg.error) chat.messages.pop();
-  const stick = near();
-  setSend(); save(); render(stick);
+  const st = log.scrollTop;
+  setSend(); save(); render(false); log.scrollTop = st;
 }
 
 function send() {
@@ -365,11 +469,13 @@ async function loadModels() {
 }
 
 function openSettings() {
-  $("#key").value = cfg.key; $("#sys").value = cfg.system; $("#temp").value = cfg.temp; $("#sound").checked = cfg.sound;
+  $("#key").value = cfg.key; $("#tav").value = cfg.tavily; $("#exa").value = cfg.exa; $("#search").checked = cfg.search;
+  $("#sys").value = cfg.system; $("#temp").value = cfg.temp; $("#sound").checked = cfg.sound;
   $("#settings").showModal();
 }
 $("#settings").onclose = () => {
   cfg.key = $("#key").value.trim().replace(/^Gsk_/, "gsk_");
+  cfg.tavily = $("#tav").value.trim(); cfg.exa = $("#exa").value.trim(); cfg.search = $("#search").checked;
   cfg.system = $("#sys").value; cfg.temp = +$("#temp").value; cfg.sound = $("#sound").checked;
   save(); loadModels();
 };
