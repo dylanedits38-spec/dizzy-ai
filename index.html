@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dizzy AI V2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12111d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dizzy AI">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#12111d; --side:#0e0d17; --surface:#1b1a2c; --surface2:#242339; --line:#2d2c46;
+  --text:#ecebf8; --muted:#9a98b8; --accent:#8f84ff; --accent2:#ffb36b; --danger:#ff7b8a;
+  --radius:18px; --ease:cubic-bezier(.2,.8,.2,1);
+  --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block}
+.app{display:grid;grid-template-columns:280px 1fr;height:100%;height:100dvh}
+
+/* sidebar */
+.side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;min-height:0;transition:transform .35s var(--ease)}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;font-weight:700;font-size:19px;letter-spacing:-.01em}
+.brand small{font-weight:500;color:var(--accent);font-size:13px;border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:2px}
+.spiral{stroke:var(--accent);fill:none;stroke-width:1.5;stroke-linecap:round}
+.logo{width:28px;height:28px}
+.newchat{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:500;transition:background .2s,transform .2s var(--ease)}
+.newchat:hover{background:var(--surface2)}
+.newchat:active{transform:scale(.98)}
+.list{flex:1;overflow-y:auto;margin:14px -4px 8px;padding:0 4px;min-height:0}
+.item{display:flex;align-items:center;gap:6px;padding:9px 10px;border-radius:10px;cursor:pointer;color:var(--muted);transition:background .2s,color .2s;animation:in .3s var(--ease)}
+.item:hover{background:var(--surface);color:var(--text)}
+.item.on{background:var(--surface2);color:var(--text)}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+.item .del{opacity:0;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--muted);transition:opacity .2s,background .2s}
+.item:hover .del,.item .del:focus-visible{opacity:1}
+.item .del:hover{background:var(--line);color:var(--danger)}
+.empty-list{color:var(--muted);font-size:14px;padding:10px}
+.settings-btn{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;color:var(--muted);transition:background .2s,color .2s}
+.settings-btn:hover{background:var(--surface);color:var(--text)}
+
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.top{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top))}
+.menu{display:none;width:38px;height:38px;border-radius:10px;place-items:center}
+.menu:hover{background:var(--surface)}
+.model{appearance:none;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a98b8' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:500;padding:8px 34px 8px 14px;border-radius:999px;max-width:min(60vw,320px);cursor:pointer;transition:border-color .2s}
+.model:hover{border-color:var(--accent)}
+.model option{background:var(--surface);color:var(--text)}
+.scroll{flex:1;overflow-y:auto;min-height:0;scroll-behavior:smooth}
+.thread{max-width:760px;margin:0 auto;padding:12px 20px 24px}
+
+.hero{max-width:640px;margin:0 auto;padding:12vh 24px 0;text-align:center;animation:in .7s var(--ease)}
+.hero .big{width:96px;height:96px;margin:0 auto 22px}
+.hero .big .spiral{stroke-width:1.1;animation:spin 14s linear infinite;transform-origin:13px 12px}
+.hero h1{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.025em;line-height:1.15}
+.hero p{color:var(--muted);margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:28px}
+.chip{padding:10px 16px;border:1px solid var(--line);border-radius:999px;font-size:14.5px;color:var(--muted);transition:border-color .2s,color .2s,transform .2s var(--ease),background .2s}
+.chip:hover{border-color:var(--accent);color:var(--text);background:var(--surface);transform:translateY(-2px)}
+
+.msg{display:flex;gap:14px;margin:22px 0;animation:in .4s var(--ease)}
+.msg.user{justify-content:flex-end}
+.msg.user .bubble{background:var(--surface2);padding:10px 16px;border-radius:20px 20px 6px 20px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.av{flex:none;width:30px;height:30px;margin-top:2px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
+.av svg{width:20px;height:20px}
+.av .spiral{transform-origin:13px 12px}
+.msg.live .av .spiral{animation:spin .9s linear infinite}
+.body{flex:1;min-width:0;overflow-wrap:anywhere}
+.body p{margin:0 0 .85em}
+.body p:last-child,.body ul:last-child,.body ol:last-child{margin-bottom:0}
+.body h2,.body h3,.body h4{font-weight:650;letter-spacing:-.01em;margin:1.2em 0 .5em;line-height:1.3}
+.body h2{font-size:1.3em}.body h3{font-size:1.15em}.body h4{font-size:1.02em}
+.body ul,.body ol{margin:0 0 .85em;padding-left:1.4em}
+.body li{margin:.25em 0}
+.body a{color:var(--accent);text-underline-offset:3px}
+.body code{font-family:var(--mono);font-size:.88em;background:var(--surface);border:1px solid var(--line);padding:1px 6px;border-radius:6px}
+.codeblock{margin:1em 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0c0b14}
+.codehead{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px;background:var(--surface);font-size:12.5px;color:var(--muted)}
+.copy{padding:4px 10px;border-radius:8px;font-size:12.5px;color:var(--muted);transition:background .2s,color .2s}
+.copy:hover{background:var(--surface2);color:var(--text)}
+.codeblock pre{overflow-x:auto;padding:14px;font-family:var(--mono);font-size:13.5px;line-height:1.55}
+.codeblock code{background:none;border:0;padding:0;font-size:inherit}
+.caret{display:inline-block;width:8px;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--accent);border-radius:2px;animation:blink 1s steps(2) infinite}
+.err{display:flex;gap:10px;margin-top:10px;padding:12px 14px;border:1px solid var(--danger);border-radius:12px;color:var(--danger);font-size:14.5px;background:rgba(255,123,138,.07)}
+.acts{display:flex;gap:2px;margin-top:8px;opacity:0;transition:opacity .25s}
+.msg:hover .acts,.acts:focus-within{opacity:1}
+.act{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;font-size:13px;color:var(--muted);transition:background .2s,color .2s}
+.act:hover{background:var(--surface);color:var(--text)}
+
+/* composer */
+.dock{padding:0 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.composer{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:8px 8px 8px 20px;transition:border-color .25s,box-shadow .25s}
+.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(143,132,255,.14)}
+textarea{flex:1;resize:none;background:none;border:0;color:var(--text);font:inherit;line-height:1.5;padding:9px 0;max-height:200px;outline:0}
+textarea::placeholder{color:var(--muted)}
+.send{flex:none;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#14122a;display:grid;place-items:center;transition:transform .25s var(--ease),opacity .25s,background .25s}
+.send:hover:not(:disabled){transform:scale(1.07)}
+.send:active:not(:disabled){transform:scale(.94)}
+.send:disabled{opacity:.3;cursor:default}
+.send.stop{background:var(--accent2)}
+.send svg{grid-area:1/1;transition:transform .3s var(--ease),opacity .2s}
+.send .i-stop{opacity:0;transform:scale(.4) rotate(-90deg)}
+.send.stop .i-stop{opacity:1;transform:none}
+.send.stop .i-up{opacity:0;transform:scale(.4) rotate(90deg)}
+.foot{max-width:760px;margin:8px auto 0;text-align:center;color:var(--muted);font-size:12.5px}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(5,4,12,.65);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px;z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.open{opacity:1;pointer-events:auto}
+.modal{width:min(480px,100%);max-height:90dvh;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:24px;transform:translateY(16px) scale(.97);transition:transform .35s var(--ease)}
+.scrim.open .modal{transform:none}
+.modal h2{font-size:21px;letter-spacing:-.01em;margin-bottom:4px}
+.modal .sub{color:var(--muted);font-size:14px;margin-bottom:18px}
+.modal label{display:block;font-size:14px;font-weight:500;margin:14px 0 6px}
+.modal input,.modal textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 14px;color:var(--text);font:inherit;font-size:15px;max-height:none}
+.modal input:focus,.modal textarea:focus{border-color:var(--accent);outline:0}
+.modal textarea{min-height:90px;resize:vertical}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:22px;flex-wrap:wrap}
+.btn{padding:10px 18px;border-radius:12px;font-weight:600;transition:transform .2s var(--ease),background .2s}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--accent);color:#14122a}
+.btn.ghost{color:var(--muted)}
+.btn.ghost:hover{color:var(--danger)}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:20;transform:translateX(-100%)}
+  .app.open .side{transform:none}
+  .menu{display:grid}
+  .veil{position:fixed;inset:0;background:rgba(5,4,12,.55);z-index:15;opacity:0;pointer-events:none;transition:opacity .3s}
+  .app.open .veil{opacity:1;pointer-events:auto}
+  .acts{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="sp" viewBox="6 5 14 14"><path class="spiral" d="M12 12a1 1 0 0 1 2 0a2 2 0 0 1-4 0a3 3 0 0 1 6 0a4 4 0 0 1-8 0a5 5 0 0 1 10 0"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+  <aside class="side" id="side">
+    <div class="brand"><svg class="logo"><use href="#sp"/></svg>Dizzy AI <small>V2</small></div>
+    <button class="newchat" id="newChat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+    <div class="list" id="list"></div>
+    <button class="settings-btn" id="openSettings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  </aside>
+  <div class="veil" id="veil"></div>
+
+  <main class="main">
+    <div class="top">
+      <button class="menu" id="menu" aria-label="Open chats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <select class="model" id="model" aria-label="Model"></select>
+    </div>
+    <div class="scroll" id="scroll"><div id="view"></div></div>
+    <div class="dock">
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="Message Dizzy AI…" aria-label="Message"></textarea>
+        <button class="send" id="send" aria-label="Send" disabled>
+          <svg class="i-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          <svg class="i-stop" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+        </button>
+      </div>
+      <div class="foot">Dizzy AI can make mistakes. Check anything important.</div>
+    </div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <h2 id="mt">Settings</h2>
+    <p class="sub">Your key stays in this browser and is only sent to api.groq.com.</p>
+    <label for="key">Groq API key</label>
+    <input id="key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+    <div class="hint">Get one at console.groq.com/keys. Saving a key also loads the models your account can use.</div>
+    <label for="sys">System prompt</label>
+    <textarea id="sys" placeholder="How should Dizzy AI behave?"></textarea>
+    <div class="row">
+      <button class="btn ghost" id="wipe">Delete all chats</button>
+      <button class="btn primary" id="save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const API = "https://api.groq.com/openai/v1";
+const DEFAULT_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+const DEFAULT_SYS = "You are Dizzy AI, a friendly, sharp assistant. Answer clearly and concisely, and use Markdown when it helps.";
+const $ = s => document.querySelector(s);
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let chats = store.get("dizzy2.chats", []);
+let cfg = Object.assign({ key: "", model: DEFAULT_MODELS[0], system: DEFAULT_SYS }, store.get("dizzy2.cfg", {}));
+let models = store.get("dizzy2.models", DEFAULT_MODELS);
+let activeId = store.get("dizzy2.active", null);
+let busy = false, ctrl = null, paintQueued = false;
+
+const saveChats = () => store.set("dizzy2.chats", chats);
+const saveCfg = () => store.set("dizzy2.cfg", cfg);
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const active = () => chats.find(c => c.id === activeId) || null;
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const SPIRAL = '<svg><use href="#sp"/></svg>';
+
+/* ---------- markdown ---------- */
+function inline(t) {
+  return t
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function md(src) {
+  const blocks = [];
+  let s = src.replace(/```([\w+#.-]*)\n?([\s\S]*?)(```|$)/g, (m, l, c) => { blocks.push({ l, c: c.replace(/\n$/, "") }); return "\u0000" + (blocks.length - 1) + "\u0000"; });
+  s = esc(s);
+  const out = []; let para = [], list = null;
+  const flushP = () => { if (para.length) { out.push("<p>" + inline(para.join("<br>")) + "</p>"); para = []; } };
+  const flushL = () => { if (list) { out.push("</" + list + ">"); list = null; } };
+  for (const line of s.split("\n")) {
+    let m;
+    if ((m = line.match(/^\u0000(\d+)\u0000$/))) {
+      flushP(); flushL();
+      const b = blocks[+m[1]];
+      out.push('<div class="codeblock"><div class="codehead"><span>' + esc(b.l || "code") + '</span><button class="copy">Copy</button></div><pre><code>' + esc(b.c) + "</code></pre></div>");
+    } else if ((m = line.match(/^(#{1,4})\s+(.*)/))) {
+      flushP(); flushL();
+      const n = Math.min(4, Math.max(2, m[1].length + 1));
+      out.push("<h" + n + ">" + inline(m[2]) + "</h" + n + ">");
+    } else if ((m = line.match(/^\s*[-*]\s+(.*)/))) {
+      flushP(); if (list !== "ul") { flushL(); out.push("<ul>"); list = "ul"; }
+      out.push("<li>" + inline(m[1]) + "</li>");
+    } else if ((m = line.match(/^\s*\d+\.\s+(.*)/))) {
+      flushP(); if (list !== "ol") { flushL(); out.push("<ol>"); list = "ol"; }
+      out.push("<li>" + inline(m[1]) + "</li>");
+    } else if (!line.trim()) { flushP(); flushL(); }
+    else { flushL(); para.push(line); }
+  }
+  flushP(); flushL();
+  return out.join("");
+}
+
+/* ---------- rendering ---------- */
+const view = $("#view"), scrollEl = $("#scroll");
+const nearBottom = () => scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 140;
+const toBottom = () => { scrollEl.scrollTop = scrollEl.scrollHeight; };
+
+function renderList() {
+  const el = $("#list");
+  el.innerHTML = "";
+  if (!chats.length) { el.innerHTML = '<div class="empty-list">Your chats will show up here.</div>'; return; }
+  for (const c of chats) {
+    const d = document.createElement("div");
+    d.className = "item" + (c.id === activeId ? " on" : "");
+    d.tabIndex = 0;
+    d.innerHTML = "<span>" + esc(c.title) + '</span><button class="del" aria-label="Delete chat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>';
+    d.onclick = e => { if (e.target.closest(".del")) removeChat(c.id); else openChat(c.id); };
+    d.onkeydown = e => { if (e.key === "Enter" && e.target === d) openChat(c.id); };
+    el.appendChild(d);
+  }
+}
+
+function msgEl(m, i, chat) {
+  const d = document.createElement("div");
+  d.dataset.i = i;
+  if (m.role === "user") {
+    d.className = "msg user";
+    d.innerHTML = '<div class="bubble"></div>';
+    d.firstChild.textContent = m.content;
+  } else {
+    d.className = "msg ai";
+    d.innerHTML = '<div class="av">' + SPIRAL + '</div><div class="body"><div class="md"></div><div class="status"></div><div class="acts"></div></div>';
+    paintAI(d, m, i === chat.messages.length - 1);
+  }
+  return d;
+}
+
+function paintAI(d, m, isLast) {
+  const live = busy && isLast;
+  d.classList.toggle("live", live);
+  d.querySelector(".md").innerHTML = md(m.content || "") + (live ? '<span class="caret"></span>' : "");
+  d.querySelector(".status").innerHTML = m.error ? '<div class="err">' + esc(m.error) + "</div>" : "";
+  const acts = d.querySelector(".acts");
+  acts.innerHTML = "";
+  if (!live && m.content) {
+    acts.innerHTML = '<button class="act" data-a="copy">Copy</button>' + (isLast ? '<button class="act" data-a="redo">Regenerate</button>' : "");
+  } else if (!live && m.error && isLast) {
+    acts.innerHTML = '<button class="act" data-a="redo">Try again</button>';
+    acts.style.opacity = 1;
+  }
+}
+
+function renderChat() {
+  const chat = active();
+  view.innerHTML = "";
+  if (!chat || !chat.messages.length) {
+    view.innerHTML = '<div class="hero"><svg class="big"><use href="#sp"/></svg><h1>What are we figuring out?</h1><p>Ask Dizzy AI anything. It runs on Groq, so answers arrive fast.</p><div class="chips"></div></div>';
+    const prompts = ["Explain how black holes form", "Plan a 3-day trip to Tokyo", "Write a Python script to rename files", "Give me 5 startup ideas"];
+    for (const p of prompts) {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = p; b.onclick = () => send(p);
+      view.querySelector(".chips").appendChild(b);
+    }
+    return;
+  }
+  const t = document.createElement("div");
+  t.className = "thread";
+  chat.messages.forEach((m, i) => t.appendChild(msgEl(m, i, chat)));
+  view.appendChild(t);
+  toBottom();
+}
+
+/* ---------- chat actions ---------- */
+function openChat(id) {
+  if (busy) return;
+  activeId = id; store.set("dizzy2.active", id);
+  renderList(); renderChat(); closeSide();
+}
+function newChat() {
+  if (busy) return;
+  activeId = null; store.set("dizzy2.active", null);
+  renderList(); renderChat(); closeSide(); $("#input").focus();
+}
+function removeChat(id) {
+  if (busy) return;
+  chats = chats.filter(c => c.id !== id); saveChats();
+  if (activeId === id) { activeId = null; store.set("dizzy2.active", null); }
+  renderList(); renderChat();
+}
+
+function setBusy(b) {
+  busy = b;
+  const s = $("#send");
+  s.classList.toggle("stop", b);
+  s.setAttribute("aria-label", b ? "Stop" : "Send");
+  s.disabled = !b && !$("#input").value.trim();
+}
+
+function schedulePaint() {
+  if (paintQueued) return;
+  paintQueued = true;
+  requestAnimationFrame(() => {
+    paintQueued = false;
+    const chat = active(); if (!chat) return;
+    const i = chat.messages.length - 1;
+    const el = view.querySelector('.msg[data-i="' + i + '"]');
+    if (!el) return;
+    const stick = nearBottom();
+    paintAI(el, chat.messages[i], true);
+    if (stick) toBottom();
+  });
+}
+
+function friendly(status, detail) {
+  if (status === 401) return "Groq rejected the API key. Check it in Settings.";
+  if (status === 429) return "Rate limit reached. Wait a moment and try again." + (detail ? " (" + detail + ")" : "");
+  if (status === 404 || status === 400) return "Groq couldn’t run this request" + (detail ? ": " + detail : ".") + " Try another model.";
+  if (status >= 500) return "Groq is having trouble right now. Try again in a bit.";
+  return detail || "Something went wrong (status " + status + ").";
+}
+
+async function stream(chat) {
+  const msg = chat.messages[chat.messages.length - 1];
+  const history = chat.messages.slice(0, -1).filter(m => m.content).map(m => ({ role: m.role, content: m.content }));
+  const body = { model: cfg.model, stream: true, messages: (cfg.system.trim() ? [{ role: "system", content: cfg.system.trim() }] : []).concat(history) };
+  ctrl = new AbortController();
+  setBusy(true); schedulePaint();
+  try {
+    const res = await fetch(API + "/chat/completions", {
+      method: "POST", signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + cfg.key },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let detail = ""; try { detail = (await res.json()).error.message || ""; } catch {}
+      throw { status: res.status, detail };
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line.startsWith("data:")) continue;
+        const p = line.slice(5).trim();
+        if (!p || p === "[DONE]") continue;
+        try {
+          const delta = JSON.parse(p).choices[0].delta.content;
+          if (delta) { msg.content += delta; schedulePaint(); }
+        } catch {}
+      }
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") { /* stopped by the user */ }
+    else if (e && e.status) msg.error = friendly(e.status, e.detail);
+    else msg.error = "Couldn’t reach Groq. Check your connection and try again.";
+  } finally {
+    ctrl = null;
+    if (!msg.content && !msg.error) chat.messages.pop();
+    saveChats(); setBusy(false);
+    renderChat(); renderList();
+  }
+}
+
+async function send(text) {
+  text = (text || "").trim();
+  if (!text || busy) return;
+  if (!cfg.key) { openSettings(); return; }
+  let chat = active();
+  if (!chat) {
+    chat = { id: uid(), title: text.length > 40 ? text.slice(0, 40).trim() + "…" : text, messages: [] };
+    chats.unshift(chat); activeId = chat.id; store.set("dizzy2.active", activeId);
+  }
+  chat.messages.push({ role: "user", content: text }, { role: "assistant", content: "" });
+  $("#input").value = ""; autosize();
+  saveChats(); renderList(); renderChat();
+  stream(chat);
+}
+
+function regenerate() {
+  const chat = active(); if (!chat || busy) return;
+  const last = chat.messages[chat.messages.length - 1];
+  if (!last || last.role !== "assistant") return;
+  chat.messages[chat.messages.length - 1] = { role: "assistant", content: "" };
+  renderChat(); stream(chat);
+}
+
+/* ---------- models & settings ---------- */
+function renderModels() {
+  const sel = $("#model");
+  const list = models.includes(cfg.model) ? models : [cfg.model].concat(models);
+  sel.innerHTML = "";
+  for (const m of list) { const o = document.createElement("option"); o.value = m; o.textContent = m; sel.appendChild(o); }
+  sel.value = cfg.model;
+}
+async function loadModels() {
+  if (!cfg.key) return;
+  try {
+    const res = await fetch(API + "/models", { headers: { Authorization: "Bearer " + cfg.key } });
+    if (!res.ok) return;
+    const j = await res.json();
+    const ids = (j.data || []).map(m => m.id).filter(id => !/whisper|tts|guard|orpheus|playai|embed/i.test(id)).sort();
+    if (ids.length) { models = ids; store.set("dizzy2.models", ids); renderModels(); }
+  } catch {}
+}
+const scrim = $("#scrim");
+function openSettings() {
+  $("#key").value = cfg.key; $("#sys").value = cfg.system;
+  scrim.classList.add("open"); setTimeout(() => $("#key").focus(), 50);
+}
+const closeSettings = () => scrim.classList.remove("open");
+
+/* ---------- ui wiring ---------- */
+const input = $("#input");
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; if (!busy) $("#send").disabled = !input.value.trim(); }
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); } });
+$("#send").onclick = () => { if (busy) ctrl && ctrl.abort(); else send(input.value); };
+$("#newChat").onclick = newChat;
+$("#openSettings").onclick = openSettings;
+$("#model").onchange = e => { cfg.model = e.target.value; saveCfg(); };
+$("#save").onclick = () => {
+  cfg.key = $("#key").value.trim(); cfg.system = $("#sys").value;
+  saveCfg(); closeSettings(); loadModels();
+};
+$("#wipe").onclick = () => {
+  if (busy) return;
+  if (!confirm("Delete all chats? This can’t be undone.")) return;
+  chats = []; activeId = null; saveChats(); store.set("dizzy2.active", null);
+  renderList(); renderChat(); closeSettings();
+};
+scrim.addEventListener("click", e => { if (e.target === scrim) closeSettings(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeSettings(); closeSide(); } });
+const openSide = () => $("#app").classList.add("open");
+function closeSide() { $("#app").classList.remove("open"); }
+$("#menu").onclick = openSide;
+$("#veil").onclick = closeSide;
+
+view.addEventListener("click", e => {
+  const copyBtn = e.target.closest(".copy");
+  if (copyBtn) {
+    const code = copyBtn.closest(".codeblock").querySelector("code").textContent;
+    navigator.clipboard.writeText(code).then(() => { copyBtn.textContent = "Copied"; setTimeout(() => copyBtn.textContent = "Copy", 1500); });
+    return;
+  }
+  const a = e.target.closest(".act");
+  if (!a) return;
+  if (a.dataset.a === "redo") regenerate();
+  if (a.dataset.a === "copy") {
+    const chat = active(), i = +a.closest(".msg").dataset.i;
+    navigator.clipboard.writeText(chat.messages[i].content).then(() => { a.textContent = "Copied"; setTimeout(() => a.textContent = "Copy", 1500); });
+  }
+});
+
+/* ---------- boot ---------- */
+if (activeId && !active()) activeId = null;
+renderModels(); renderList(); renderChat(); autosize(); loadModels();
+if (!cfg.key) setTimeout(openSettings, 400);
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
