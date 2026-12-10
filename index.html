@@ -44,9 +44,15 @@ footer{width:100%;max-width:784px;margin:0 auto;padding:0 10px max(8px,env(safe-
 #previews img{width:60px;height:60px;object-fit:cover;border-radius:12px;margin-bottom:6px}
 .box{display:flex;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:4px}
 .box:focus-within{border-color:var(--accent)}
+.box.live{border-color:#ff6b7a}
+.box .ib{width:40px;height:40px}
 #input{flex:1;min-width:0;resize:none;max-height:160px;padding:9px 4px;outline:0}
 #send{background:var(--accent);color:#14122a;font-weight:700}
 #send:disabled{opacity:.35}
+#mic{display:none}
+#mic.show{display:grid}
+#mic.on{color:#ff6b7a;animation:rec 1.2s ease-out infinite}
+@keyframes rec{from{box-shadow:0 0 0 0 #ff6b7a66}to{box-shadow:0 0 0 14px #ff6b7a00}}
 small{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:5px}
 aside{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);background:#0e0d17;border-right:1px solid var(--line);padding:max(14px,env(safe-area-inset-top)) 10px 14px;overflow-y:auto;transform:translateX(-101%);transition:transform .3s}
 aside.open{transform:none;box-shadow:0 0 0 100vw #0009}
@@ -75,6 +81,7 @@ dialog input:not([type=checkbox]),dialog textarea{width:100%;background:var(--bg
     <button class="ib" id="attach" aria-label="Attach image"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button>
     <button class="ib" id="snap" aria-label="Take photo"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <textarea id="input" rows="1" placeholder="Message Dizzy AI…"></textarea>
+    <button class="ib" id="mic" aria-label="Voice input"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="ib" id="send" aria-label="Send">↑</button>
   </div>
   <small>Dizzy AI can make mistakes. Check anything important.</small>
@@ -102,11 +109,16 @@ const API = "https://api.groq.com/openai/v1";
 const VISION = "qwen/qwen3.8-27b";
 const TEXT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const SYS = "You are Dizzy AI, a friendly, sharp assistant. Answer clearly and concisely, and use Markdown when it helps.";
-const RULES = `You can see the user's image. Reply in English unless asked otherwise.
-Text: copy it exactly, line by line. If it is not English, name the language and translate it.
-Faces: describe the expression and likely mood, as an impression. Never identify a real person from their face.
-Fingers: find each hand, check the thumb and each finger one by one (raised or folded), then give the count per hand and the total.
-If something is blurry, hidden or cut off, say so instead of guessing.`;
+const RULES = `The user sent an image. Respond like a witty, warm friend who actually looked at it, not like a caption generator.
+- Answer what they said or asked first. If they sent no words, react naturally to what is in the image.
+- Do not narrate or list what is visible. Mention a detail only when it matters to your reaction.
+- Faces and emotions: read the expression and mood, then respond to it with personality: play along with goofy faces, comfort sad ones, hype happy ones. Treat it as an impression, never a certainty. Never identify a real person from their face.
+- Hands and fingers: check each hand and each finger one by one in your head, count correctly, then say the answer casually and react to the gesture (peace sign, thumbs up, and so on).
+- Text in the image: read it exactly when it matters. If it is not in the user's language, name the language and translate it.
+- If something is blurry, hidden or cut off, say so instead of guessing.
+- Keep it short and conversational. A joke or a follow-up question is welcome when it fits.
+Reply in the language the user writes in.`;
+const NO_TEXT = "(The user sent this image with no message. React to it naturally, like a friend would.)";
 
 /* same storage names as before, so your key and chats carry over */
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -196,12 +208,12 @@ async function reply(chat) {
   const list = (pic ? recent : history.slice(-20)).filter(m => m === pic || m.content).map(m => ({
     role: m.role,
     content: m !== pic ? m.content : [
-      { type: "text", text: m.content || "Describe this image." },
+      { type: "text", text: m.content || NO_TEXT },
       ...m.attachments.slice(0, 3).map(a => ({ type: "image_url", image_url: { url: a.full || a.data } }))
     ]
   }));
   const body = {
-    model: pic ? VISION : cfg.model, stream: true, temperature: pic ? 0.2 : cfg.temp,
+    model: pic ? VISION : cfg.model, stream: true, temperature: pic ? 0.6 : cfg.temp,
     messages: [{ role: "system", content: cfg.system + (pic ? "\n\n" + RULES : "") }, ...list],
     ...(pic && { reasoning_effort: "low", reasoning_format: "hidden", max_completion_tokens: 3000 })
   };
@@ -242,6 +254,7 @@ async function reply(chat) {
 
 function send() {
   if (ctrl) return ctrl.abort();
+  stopMic(true);
   const text = $("#input").value.trim();
   if (!text && !pics.length) return;
   if (!cfg.key) return openSettings();
@@ -276,6 +289,68 @@ function drawPics() {
   $("#previews").innerHTML = pics.map((p, i) => `<button data-i="${i}" aria-label="Remove image"><img src="${p.data}"></button>`).join("");
   setSend();
 }
+
+/* ---------- voice input: live speech to text with filler words removed ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const FILL = /\b(?:u+m+|u+h+m*|e+r+m*|e+h+m+|h+m+|m{2,}|m+h+m+)\b/gi;
+const STUTTER = /\b(i|a|the|and|but|so|we|you|it|to|my|is|if|in|on|of|for|do|can|will)(?:\s+\1\b)+/gi;
+const QUESTION = /^(what|why|how|who|whom|whose|when|where|which|can|could|would|should|is|are|am|do|does|did|will|have|has|was|were)\b/i;
+let rec = null, listening = false, micUi = false, base = "", chunks = [], idle = 0;
+
+function tidy(t, end) {
+  t = (" " + t + " ").replace(FILL, " ").replace(STUTTER, "$1").replace(/\bi\b/g, "I")
+    .replace(/\s+([,.!?])/g, "$1").replace(/([,.!?])(?:\s*[,.])+/g, "$1").replace(/\s+/g, " ").trim().replace(/^[,.\s]+/, "");
+  if (!t) return "";
+  if (end && !/[.!?…]$/.test(t)) t += QUESTION.test(t) ? "?" : ".";
+  return t.replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+}
+function paintSpeech(interim) {
+  const said = chunks.map(c => tidy(c, true)).filter(Boolean).join(" ");
+  const t = $("#input");
+  t.value = [base, said, tidy(interim, false)].filter(Boolean).join(" ");
+  grow(); t.scrollTop = t.scrollHeight;
+}
+function micOff() {
+  listening = false;
+  if (!micUi) return;
+  micUi = false;
+  $("#mic").classList.remove("on"); $(".box").classList.remove("live");
+  $("#input").placeholder = "Message Dizzy AI…";
+  paintSpeech(""); beep(440);
+}
+function listen() {
+  rec = new SR();
+  rec.lang = navigator.language || "en-US"; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = e => {
+    idle = 0; let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) chunks.push(r[0].transcript); else interim += r[0].transcript;
+    }
+    paintSpeech(interim);
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      micOff(); alert("The microphone is blocked. Allow it for this site in Chrome’s settings, then try again.");
+    } else if (e.error !== "no-speech" && e.error !== "aborted") micOff();
+  };
+  rec.onend = () => { if (listening && ++idle < 3) { try { listen(); } catch { micOff(); } } else micOff(); };
+  rec.start();
+}
+function startMic() {
+  if (!SR) return alert("Voice input isn’t supported in this browser. Try Chrome.");
+  base = $("#input").value.trim(); chunks = []; idle = 0; listening = true; micUi = true;
+  $("#mic").classList.add("on"); $(".box").classList.add("live"); $("#input").placeholder = "Listening…"; beep(660);
+  try { listen(); } catch { micOff(); }
+}
+function stopMic(now) {
+  if (!listening) return;
+  listening = false;
+  try { now ? rec.abort() : rec.stop(); } catch {}
+  if (now) micOff();
+}
+if (SR) $("#mic").classList.add("show");
+$("#mic").onclick = () => listening ? stopMic(false) : startMic();
 
 function fillModels(ids) {
   $("#model").innerHTML = [...new Set([cfg.model, ...ids])].map(m => `<option>${esc(m)}</option>`).join("");
