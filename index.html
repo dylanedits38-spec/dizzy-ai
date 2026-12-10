@@ -153,6 +153,95 @@ textarea::placeholder{color:var(--muted)}
   .acts{opacity:1}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ---- v2.1 upgrade ---- */
+*{-webkit-tap-highlight-color:transparent}
+:root{--acc:143,132,255;--fs:17px}
+body{font-size:var(--fs)}
+button,select,.item,.chip{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button,.item{position:relative;overflow:hidden}
+textarea:focus-visible{outline:0}
+.ripple{position:absolute;border-radius:50%;background:rgba(var(--acc),.38);transform:scale(0);animation:rippl .65s ease-out forwards;pointer-events:none}
+@keyframes rippl{to{transform:scale(1);opacity:0}}
+.calm *{animation:none!important;transition:none!important}
+.scroll{scroll-behavior:auto}
+.main{overflow:hidden}
+.main::before{content:"";position:absolute;inset:-20%;z-index:0;pointer-events:none;background:radial-gradient(40% 35% at 25% 18%,rgba(var(--acc),.17),transparent 70%),radial-gradient(35% 30% at 82% 72%,rgba(255,179,107,.07),transparent 70%);animation:drift 16s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(4%,3%) scale(1.1)}}
+.main>.top,.main>.scroll,.main>.dock{position:relative;z-index:1}
+.app{grid-template-columns:300px 1fr}
+.search{margin-top:12px;width:100%;appearance:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;color:var(--text);font:inherit;font-size:15.5px;outline:0;transition:border-color .2s}
+.search:focus{border-color:var(--accent)}
+.newchat,.settings-btn{padding:14px;font-size:16px}
+.item{padding:13px 12px}.item span{font-size:16px}
+.model{font-size:15.5px;padding:10px 38px 10px 16px}
+.thread{max-width:820px;padding-bottom:32vh}
+.msg{animation:pop .55s cubic-bezier(.34,1.56,.64,1);scroll-margin-top:12px}
+.msg.user{transform-origin:right bottom}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+.msg.user .bubble{padding:12px 18px;background:rgba(var(--acc),.2);border:1px solid rgba(var(--acc),.28)}
+.av{position:relative;width:36px;height:36px}.av svg{width:23px;height:23px}
+.msg.live .av{animation:ring 1.4s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(var(--acc),.55)}100%{box-shadow:0 0 0 14px rgba(var(--acc),0)}}
+.think{display:flex;align-items:center;gap:6px;padding:8px 0;color:var(--muted)}
+.think .d{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:bounce 1.1s ease-in-out infinite}
+.think .d:nth-child(2){animation-delay:.15s}.think .d:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-8px);opacity:1}}
+.think em{margin-left:8px;font-style:normal;background:linear-gradient(90deg,var(--muted) 30%,var(--text) 50%,var(--muted) 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 1.5s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+.caret{box-shadow:0 0 12px var(--accent);animation:blink .9s steps(2) infinite}
+.finish .av{animation:pop2 .8s var(--ease)}
+@keyframes pop2{0%{transform:scale(1)}40%{transform:scale(1.45) rotate(25deg)}100%{transform:scale(1)}}
+.finish .av::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);animation:ringout .9s ease-out forwards}
+@keyframes ringout{to{transform:scale(2.6);opacity:0}}
+.finish .md{animation:settle 1.3s ease-out}
+@keyframes settle{0%{filter:drop-shadow(0 0 10px rgba(var(--acc),.7))}100%{filter:none}}
+.spk{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--accent);pointer-events:none;animation:spk .85s var(--ease) forwards}
+@keyframes spk{to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+.composer{padding:10px 10px 10px 22px}
+.composer:focus-within{box-shadow:0 0 0 4px rgba(var(--acc),.16),0 8px 40px rgba(var(--acc),.12)}
+.composer.busy{border-color:var(--accent);animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 6px rgba(var(--acc),.18)}}
+.send{width:48px;height:48px}
+.send.stop{animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgba(255,179,107,.55)}to{box-shadow:0 0 0 14px rgba(255,179,107,0)}}
+.orb{position:relative;width:120px;height:120px;margin:0 auto 24px;display:grid;place-items:center}
+.orb i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(var(--acc),.4);animation:orbit 3.2s ease-out infinite}
+.orb i:nth-child(2){animation-delay:1.6s}
+@keyframes orbit{from{transform:scale(.55);opacity:.9}to{transform:scale(1.5);opacity:0}}
+.hero .big{margin:0;width:96px;height:96px}
+.chip{font-size:15.5px;padding:12px 18px;animation:pop .6s cubic-bezier(.34,1.56,.64,1) both}
+.jump{position:absolute;left:50%;bottom:calc(136px + env(safe-area-inset-bottom));z-index:3;width:44px;height:44px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;transform:translate(-50%,14px) scale(.8);opacity:0;pointer-events:none;transition:opacity .3s,transform .35s var(--ease)}
+.jump.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.modal{width:min(520px,100%);max-height:92dvh}
+.modal input,.modal textarea{font-size:16px}
+.mhead{display:flex;justify-content:space-between;align-items:center}
+.x{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.sec{padding:16px 0;border-top:1px solid var(--line)}
+.sec h3{font-size:14px;font-weight:600;color:var(--muted);margin-bottom:10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.preset{padding:9px 15px;border-radius:999px;border:1px solid var(--line);font-size:14.5px;color:var(--muted);transition:border-color .2s,color .2s}
+.preset:hover{border-color:var(--accent);color:var(--text)}
+.modal .tg{display:flex;justify-content:space-between;align-items:center;margin:0;padding:11px 0;font-size:16px;font-weight:500;cursor:pointer;position:relative}
+.tg input{position:absolute;opacity:0;width:0!important;height:0;padding:0!important}
+.tg i{flex:none;width:50px;height:30px;border-radius:999px;background:var(--line);position:relative;transition:background .25s}
+.tg i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.tg input:checked+i{background:var(--accent)}.tg input:checked+i::after{transform:translateX(20px)}
+.tg input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.modal .rng{display:flex;align-items:center;gap:12px;padding:6px 0;font-size:16px}
+.modal .rng input{flex:1;width:auto;padding:0;border:0;background:none;accent-color:var(--accent)}
+.rng b{min-width:34px;text-align:right}
+.swatches{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.swatches button{width:40px;height:40px;border-radius:50%;border:2px solid transparent;transition:transform .3s var(--ease),border-color .2s}
+.swatches button.on{border-color:var(--text);transform:scale(1.14)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{flex:1;padding:10px;border-radius:9px;font-size:15px;color:var(--muted);transition:background .2s,color .2s}
+.seg button.on{background:var(--surface2);color:var(--text)}
+.row2{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--line)}.btn.primary{border-color:transparent}
+.btn.full{width:100%;margin-top:6px;padding:15px;font-size:16px}
+@media (max-width:820px){.app{grid-template-columns:1fr}}
+@media (max-width:600px){.scrim{align-items:end;padding:0}.modal{width:100%;border-radius:26px 26px 0 0;transform:translateY(100%)}.scrim.open .modal{transform:none}}
 </style>
 </head>
 <body>
@@ -164,6 +253,7 @@ textarea::placeholder{color:var(--muted)}
   <aside class="side" id="side">
     <div class="brand"><svg class="logo"><use href="#sp"/></svg>Dizzy AI <small>V2</small></div>
     <button class="newchat" id="newChat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+    <input class="search" id="q" type="search" placeholder="Search chats" autocomplete="off">
     <div class="list" id="list"></div>
     <button class="settings-btn" id="openSettings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
   </aside>
@@ -175,6 +265,7 @@ textarea::placeholder{color:var(--muted)}
       <select class="model" id="model" aria-label="Model"></select>
     </div>
     <div class="scroll" id="scroll"><div id="view"></div></div>
+    <button class="jump" id="jump" aria-label="Scroll to bottom"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
     <div class="dock">
       <div class="composer">
         <textarea id="input" rows="1" placeholder="Message Dizzy AI…" aria-label="Message"></textarea>
@@ -190,17 +281,25 @@ textarea::placeholder{color:var(--muted)}
 
 <div class="scrim" id="scrim">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
-    <h2 id="mt">Settings</h2>
-    <p class="sub">Your key stays in this browser and is only sent to api.groq.com.</p>
-    <label for="key">Groq API key</label>
-    <input id="key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
-    <div class="hint">Get one at console.groq.com/keys. Saving a key also loads the models your account can use.</div>
-    <label for="sys">System prompt</label>
-    <textarea id="sys" placeholder="How should Dizzy AI behave?"></textarea>
-    <div class="row">
-      <button class="btn ghost" id="wipe">Delete all chats</button>
-      <button class="btn primary" id="save">Save</button>
-    </div>
+    <div class="mhead"><h2 id="mt">Settings</h2><button class="x" id="closeS" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sec"><h3>Connection</h3>
+      <input id="key" type="password" placeholder="Groq API key (gsk_…)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Groq API key">
+      <div class="hint">Stays on this device and is only sent to api.groq.com.</div></div>
+    <div class="sec"><h3>Personality</h3><div class="presets" id="presets"></div>
+      <textarea id="sys" placeholder="How should Dizzy AI behave?" aria-label="System prompt"></textarea></div>
+    <div class="sec"><h3>Creativity</h3>
+      <div class="rng"><input type="range" id="temp" min="0" max="1.5" step="0.1" aria-label="Creativity"><b id="tempv"></b></div>
+      <div class="hint">Lower is focused and exact. Higher is more imaginative.</div></div>
+    <div class="sec"><h3>Sound and feel</h3>
+      <label class="tg"><span>Sound effects</span><input type="checkbox" id="sound"><i></i></label>
+      <div class="rng"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Volume"></div>
+      <label class="tg"><span>Vibration</span><input type="checkbox" id="haptics"><i></i></label>
+      <label class="tg"><span>Follow answer as it types</span><input type="checkbox" id="follow"><i></i></label>
+      <label class="tg"><span>Animations</span><input type="checkbox" id="anim"><i></i></label></div>
+    <div class="sec"><h3>Look</h3><div class="swatches" id="sw"></div>
+      <div class="seg" id="fs"><button data-v="15">Small</button><button data-v="17">Medium</button><button data-v="19">Large</button></div></div>
+    <div class="sec"><h3>Data</h3><div class="row2"><button class="btn" id="export">Export this chat</button><button class="btn ghost" id="wipe">Delete all chats</button></div></div>
+    <button class="btn primary full" id="done">Done</button>
   </div>
 </div>
 
@@ -271,19 +370,69 @@ const view = $("#view"), scrollEl = $("#scroll");
 const nearBottom = () => scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 140;
 const toBottom = () => { scrollEl.scrollTop = scrollEl.scrollHeight; };
 
+cfg = Object.assign({ temp: 0.7, sound: true, vol: 0.6, haptics: true, follow: false, fs: 17, accent: "#8f84ff", anim: true }, cfg);
+let pinnedOff = false;
+const PRESETS = {
+  Balanced: DEFAULT_SYS,
+  Coder: "You are Dizzy AI, an expert programmer. Give correct, complete code with short explanations.",
+  Teacher: "You are Dizzy AI, a patient teacher. Explain step by step with simple examples.",
+  Punchy: "You are Dizzy AI. Answer in as few words as possible: direct, clear, a bit witty.",
+  Creative: "You are Dizzy AI, an imaginative creative partner. Be vivid, playful and original."
+};
+const ACCENTS = ["#8f84ff", "#5eead4", "#ffb36b", "#ff7eb6", "#6cb6ff", "#a3e635"];
+const THINK = '<div class="think"><span class="d"></span><span class="d"></span><span class="d"></span><em>Thinking</em></div>';
+const buzz = p => { if (cfg.haptics && navigator.vibrate) { try { navigator.vibrate(p); } catch {} } };
+
+/* ---------- sound effects (synthesised, no files) ---------- */
+const sfx = (() => {
+  let ctx = null;
+  const get = () => {
+    if (!cfg.sound) return null;
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); return ctx; } catch { return null; }
+  };
+  const tone = (f, at, dur, type, gain, to) => {
+    const c = get(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at, v = Math.max(gain * cfg.vol, 0.0002);
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+  };
+  return {
+    unlock: get,
+    send: () => tone(380, 0, 0.14, "sine", 0.3, 900),
+    start: () => tone(700, 0, 0.09, "sine", 0.14, 1050),
+    done: () => { [784, 988, 1319].forEach((f, i) => tone(f, i * 0.09, 0.4, "sine", 0.26)); tone(1976, 0.28, 0.6, "triangle", 0.09); },
+    err: () => tone(240, 0, 0.3, "sawtooth", 0.14, 110)
+  };
+})();
+
+function applyTheme() {
+  const r = document.documentElement, n = parseInt(cfg.accent.slice(1), 16);
+  r.style.setProperty("--accent", cfg.accent);
+  r.style.setProperty("--acc", [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(","));
+  r.style.setProperty("--fs", cfg.fs + "px");
+  r.classList.toggle("calm", !cfg.anim);
+}
+function set(k, v) { cfg[k] = v; saveCfg(); applyTheme(); }
+
+/* ---------- rendering ---------- */
 function renderList() {
-  const el = $("#list");
+  const el = $("#list"), q = ($("#q").value || "").trim().toLowerCase();
+  const rows = chats.filter(c => !q || c.title.toLowerCase().includes(q));
   el.innerHTML = "";
-  if (!chats.length) { el.innerHTML = '<div class="empty-list">Your chats will show up here.</div>'; return; }
-  for (const c of chats) {
+  if (!rows.length) { el.innerHTML = '<div class="empty-list">' + (chats.length ? "No chats match." : "Your chats will show up here.") + "</div>"; return; }
+  rows.forEach((c, n) => {
     const d = document.createElement("div");
     d.className = "item" + (c.id === activeId ? " on" : "");
-    d.tabIndex = 0;
-    d.innerHTML = "<span>" + esc(c.title) + '</span><button class="del" aria-label="Delete chat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>';
+    d.tabIndex = 0; d.style.animationDelay = Math.min(n, 8) * 35 + "ms";
+    d.innerHTML = "<span>" + esc(c.title) + '</span><button class="del" aria-label="Delete chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>';
     d.onclick = e => { if (e.target.closest(".del")) removeChat(c.id); else openChat(c.id); };
     d.onkeydown = e => { if (e.key === "Enter" && e.target === d) openChat(c.id); };
     el.appendChild(d);
-  }
+  });
 }
 
 function msgEl(m, i, chat) {
@@ -304,10 +453,10 @@ function msgEl(m, i, chat) {
 function paintAI(d, m, isLast) {
   const live = busy && isLast;
   d.classList.toggle("live", live);
-  d.querySelector(".md").innerHTML = md(m.content || "") + (live ? '<span class="caret"></span>' : "");
+  d.querySelector(".md").innerHTML = live && !m.content ? THINK : md(m.content || "") + (live ? '<span class="caret"></span>' : "");
   d.querySelector(".status").innerHTML = m.error ? '<div class="err">' + esc(m.error) + "</div>" : "";
   const acts = d.querySelector(".acts");
-  acts.innerHTML = "";
+  acts.innerHTML = ""; acts.style.opacity = "";
   if (!live && m.content) {
     acts.innerHTML = '<button class="act" data-a="copy">Copy</button>' + (isLast ? '<button class="act" data-a="redo">Regenerate</button>' : "");
   } else if (!live && m.error && isLast) {
@@ -316,52 +465,64 @@ function paintAI(d, m, isLast) {
   }
 }
 
-function renderChat() {
-  const chat = active();
+function renderChat(toEnd = true) {
+  const chat = active(), st = scrollEl.scrollTop;
   view.innerHTML = "";
   if (!chat || !chat.messages.length) {
-    view.innerHTML = '<div class="hero"><svg class="big"><use href="#sp"/></svg><h1>What are we figuring out?</h1><p>Ask Dizzy AI anything. It runs on Groq, so answers arrive fast.</p><div class="chips"></div></div>';
-    const prompts = ["Explain how black holes form", "Plan a 3-day trip to Tokyo", "Write a Python script to rename files", "Give me 5 startup ideas"];
-    for (const p of prompts) {
+    const h = new Date().getHours();
+    const g = h < 5 ? "Still up?" : h < 12 ? "Good morning." : h < 18 ? "Good afternoon." : "Good evening.";
+    view.innerHTML = '<div class="hero"><div class="orb"><i></i><i></i><svg class="big"><use href="#sp"/></svg></div><h1>' + g + " What are we figuring out?</h1><p>Ask Dizzy AI anything. It runs on Groq, so answers arrive fast.</p><div class=\"chips\"></div></div>";
+    ["Explain how black holes form", "Plan a 3-day trip to Tokyo", "Write a Python script to rename files", "Give me 5 startup ideas"].forEach((p, i) => {
       const b = document.createElement("button");
-      b.className = "chip"; b.textContent = p; b.onclick = () => send(p);
+      b.className = "chip"; b.textContent = p; b.style.animationDelay = 0.25 + i * 0.09 + "s"; b.onclick = () => send(p);
       view.querySelector(".chips").appendChild(b);
-    }
+    });
     return;
   }
   const t = document.createElement("div");
   t.className = "thread";
   chat.messages.forEach((m, i) => t.appendChild(msgEl(m, i, chat)));
   view.appendChild(t);
-  toBottom();
+  if (toEnd) toBottom(); else scrollEl.scrollTo({ top: st, behavior: "instant" });
+}
+
+function burst(av) {
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement("i"), a = (i / 10) * Math.PI * 2, r = 28 + Math.random() * 12;
+    s.className = "spk"; s.style.setProperty("--dx", Math.cos(a) * r + "px"); s.style.setProperty("--dy", Math.sin(a) * r + "px");
+    av.appendChild(s); setTimeout(() => s.remove(), 900);
+  }
+}
+function finish(el) {
+  sfx.done(); buzz([18, 40, 18]);
+  el.classList.add("finish"); burst(el.querySelector(".av"));
+  setTimeout(() => el.classList.remove("finish"), 1400);
 }
 
 /* ---------- chat actions ---------- */
 function openChat(id) {
   if (busy) return;
   activeId = id; store.set("dizzy2.active", id);
-  renderList(); renderChat(); closeSide();
+  renderList(); renderChat(true); closeSide();
 }
 function newChat() {
   if (busy) return;
   activeId = null; store.set("dizzy2.active", null);
-  renderList(); renderChat(); closeSide(); $("#input").focus();
+  renderList(); renderChat(true); closeSide(); $("#input").focus();
 }
 function removeChat(id) {
   if (busy) return;
   chats = chats.filter(c => c.id !== id); saveChats();
   if (activeId === id) { activeId = null; store.set("dizzy2.active", null); }
-  renderList(); renderChat();
+  renderList(); renderChat(true);
 }
-
 function setBusy(b) {
   busy = b;
   const s = $("#send");
-  s.classList.toggle("stop", b);
+  s.classList.toggle("stop", b); $(".composer").classList.toggle("busy", b);
   s.setAttribute("aria-label", b ? "Stop" : "Send");
   s.disabled = !b && !$("#input").value.trim();
 }
-
 function schedulePaint() {
   if (paintQueued) return;
   paintQueued = true;
@@ -371,12 +532,10 @@ function schedulePaint() {
     const i = chat.messages.length - 1;
     const el = view.querySelector('.msg[data-i="' + i + '"]');
     if (!el) return;
-    const stick = nearBottom();
     paintAI(el, chat.messages[i], true);
-    if (stick) toBottom();
+    if (cfg.follow && !pinnedOff) toBottom();
   });
 }
-
 function friendly(status, detail) {
   if (status === 401) return "Groq rejected the API key. Check it in Settings.";
   if (status === 429) return "Rate limit reached. Wait a moment and try again." + (detail ? " (" + detail + ")" : "");
@@ -386,10 +545,11 @@ function friendly(status, detail) {
 }
 
 async function stream(chat) {
-  const msg = chat.messages[chat.messages.length - 1];
+  const idx = chat.messages.length - 1, msg = chat.messages[idx];
   const history = chat.messages.slice(0, -1).filter(m => m.content).map(m => ({ role: m.role, content: m.content }));
-  const body = { model: cfg.model, stream: true, messages: (cfg.system.trim() ? [{ role: "system", content: cfg.system.trim() }] : []).concat(history) };
+  const body = { model: cfg.model, stream: true, temperature: cfg.temp, messages: (cfg.system.trim() ? [{ role: "system", content: cfg.system.trim() }] : []).concat(history) };
   ctrl = new AbortController();
+  let first = true, ok = false;
   setBusy(true); schedulePaint();
   try {
     const res = await fetch(API + "/chat/completions", {
@@ -415,34 +575,53 @@ async function stream(chat) {
         if (!p || p === "[DONE]") continue;
         try {
           const delta = JSON.parse(p).choices[0].delta.content;
-          if (delta) { msg.content += delta; schedulePaint(); }
+          if (delta) { if (first) { first = false; sfx.start(); } msg.content += delta; schedulePaint(); }
         } catch {}
       }
     }
+    ok = true;
   } catch (e) {
     if (e && e.name === "AbortError") { /* stopped by the user */ }
     else if (e && e.status) msg.error = friendly(e.status, e.detail);
     else msg.error = "Couldn’t reach Groq. Check your connection and try again.";
   } finally {
     ctrl = null;
-    if (!msg.content && !msg.error) chat.messages.pop();
+    const dropped = !msg.content && !msg.error;
+    if (dropped) chat.messages.pop();
     saveChats(); setBusy(false);
-    renderChat(); renderList();
+    if (dropped) renderChat(false);
+    else {
+      const el = view.querySelector('.msg[data-i="' + idx + '"]');
+      if (el) paintAI(el, msg, true);
+      if (el && ok && msg.content) finish(el); else if (msg.error) sfx.err();
+    }
+    renderList();
   }
 }
 
 async function send(text) {
   text = (text || "").trim();
   if (!text || busy) return;
+  sfx.unlock();
   if (!cfg.key) { openSettings(); return; }
-  let chat = active();
+  let chat = active(), fresh = false;
   if (!chat) {
     chat = { id: uid(), title: text.length > 40 ? text.slice(0, 40).trim() + "…" : text, messages: [] };
-    chats.unshift(chat); activeId = chat.id; store.set("dizzy2.active", activeId);
+    chats.unshift(chat); activeId = chat.id; store.set("dizzy2.active", activeId); fresh = true;
   }
+  const n = chat.messages.length;
   chat.messages.push({ role: "user", content: text }, { role: "assistant", content: "" });
-  $("#input").value = ""; autosize();
-  saveChats(); renderList(); renderChat();
+  $("#input").value = ""; autosize(); saveChats(); renderList();
+  sfx.send(); buzz(12); pinnedOff = false;
+  const thread = view.querySelector(".thread");
+  if (thread && !fresh) {
+    const prev = thread.lastElementChild;
+    thread.appendChild(msgEl(chat.messages[n], n, chat));
+    thread.appendChild(msgEl(chat.messages[n + 1], n + 1, chat));
+    if (prev && prev.classList.contains("ai")) paintAI(prev, chat.messages[n - 1], false);
+  } else renderChat(false);
+  const ue = view.querySelector('.msg[data-i="' + n + '"]');
+  if (cfg.follow) toBottom(); else if (ue) ue.scrollIntoView({ behavior: "smooth", block: "start" });
   stream(chat);
 }
 
@@ -451,7 +630,7 @@ function regenerate() {
   const last = chat.messages[chat.messages.length - 1];
   if (!last || last.role !== "assistant") return;
   chat.messages[chat.messages.length - 1] = { role: "assistant", content: "" };
-  renderChat(); stream(chat);
+  renderChat(false); stream(chat);
 }
 
 /* ---------- models & settings ---------- */
@@ -473,37 +652,88 @@ async function loadModels() {
   } catch {}
 }
 const scrim = $("#scrim");
-function openSettings() {
+function syncSettings() {
   $("#key").value = cfg.key; $("#sys").value = cfg.system;
-  scrim.classList.add("open"); setTimeout(() => $("#key").focus(), 50);
+  $("#temp").value = cfg.temp; $("#tempv").textContent = Number(cfg.temp).toFixed(1); $("#vol").value = cfg.vol;
+  ["sound", "haptics", "follow", "anim"].forEach(k => { $("#" + k).checked = !!cfg[k]; });
+  document.querySelectorAll("#sw button").forEach(b => b.classList.toggle("on", b.dataset.c === cfg.accent));
+  document.querySelectorAll("#fs button").forEach(b => b.classList.toggle("on", +b.dataset.v === cfg.fs));
 }
-const closeSettings = () => scrim.classList.remove("open");
+function openSettings() { syncSettings(); scrim.classList.add("open"); }
+function closeSettings() {
+  if (scrim.classList.contains("open") && $("#key").value.trim() !== cfg.key) $("#key").onchange({ target: $("#key") });
+  scrim.classList.remove("open");
+}
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => { btn.textContent = old; }, 1600); }
+
+function buildSettings() {
+  Object.keys(PRESETS).forEach(n => {
+    const b = document.createElement("button"); b.className = "preset"; b.textContent = n;
+    b.onclick = () => { $("#sys").value = PRESETS[n]; set("system", PRESETS[n]); };
+    $("#presets").appendChild(b);
+  });
+  ACCENTS.forEach(c => {
+    const b = document.createElement("button"); b.style.background = c; b.dataset.c = c; b.setAttribute("aria-label", "Accent colour " + c);
+    b.onclick = () => { set("accent", c); syncSettings(); };
+    $("#sw").appendChild(b);
+  });
+  $("#fs").onclick = e => { const b = e.target.closest("button"); if (b) { set("fs", +b.dataset.v); syncSettings(); } };
+  $("#key").onchange = e => {
+    let k = e.target.value.trim(); if (/^Gsk_/.test(k)) k = "g" + k.slice(1);
+    e.target.value = k; set("key", k); loadModels();
+  };
+  $("#sys").oninput = e => set("system", e.target.value);
+  $("#temp").oninput = e => { set("temp", +e.target.value); $("#tempv").textContent = cfg.temp.toFixed(1); };
+  $("#vol").oninput = e => set("vol", +e.target.value);
+  $("#vol").onchange = () => sfx.done();
+  ["sound", "haptics", "follow", "anim"].forEach(k => {
+    $("#" + k).onchange = e => { set(k, e.target.checked); if (k === "sound" && cfg.sound) sfx.send(); if (k === "haptics") buzz(30); };
+  });
+  $("#export").onclick = e => {
+    const c = active();
+    if (!c || !c.messages.length) { flash(e.currentTarget, "Open a chat first"); return; }
+    const txt = "# " + c.title + "\n\n" + c.messages.filter(m => m.content).map(m => (m.role === "user" ? "**You**\n\n" : "**Dizzy AI**\n\n") + m.content).join("\n\n---\n\n") + "\n";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([txt], { type: "text/markdown" }));
+    a.download = (c.title.replace(/[^\w-]+/g, "_").slice(0, 40) || "chat") + ".md";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  $("#wipe").onclick = () => {
+    if (busy) return;
+    if (!confirm("Delete all chats? This can’t be undone.")) return;
+    chats = []; activeId = null; saveChats(); store.set("dizzy2.active", null);
+    renderList(); renderChat(true); closeSettings();
+  };
+}
 
 /* ---------- ui wiring ---------- */
 const input = $("#input");
 function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; if (!busy) $("#send").disabled = !input.value.trim(); }
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); } });
-$("#send").onclick = () => { if (busy) ctrl && ctrl.abort(); else send(input.value); };
+$("#send").onclick = () => { if (busy) { if (ctrl) ctrl.abort(); } else send(input.value); };
 $("#newChat").onclick = newChat;
-$("#openSettings").onclick = openSettings;
-$("#model").onchange = e => { cfg.model = e.target.value; saveCfg(); };
-$("#save").onclick = () => {
-  cfg.key = $("#key").value.trim(); cfg.system = $("#sys").value;
-  saveCfg(); closeSettings(); loadModels();
-};
-$("#wipe").onclick = () => {
-  if (busy) return;
-  if (!confirm("Delete all chats? This can’t be undone.")) return;
-  chats = []; activeId = null; saveChats(); store.set("dizzy2.active", null);
-  renderList(); renderChat(); closeSettings();
-};
+$("#openSettings").onclick = () => { closeSide(); openSettings(); };
+$("#closeS").onclick = closeSettings;
+$("#done").onclick = closeSettings;
+$("#q").addEventListener("input", renderList);
+$("#model").onchange = e => set("model", e.target.value);
 scrim.addEventListener("click", e => { if (e.target === scrim) closeSettings(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeSettings(); closeSide(); } });
 const openSide = () => $("#app").classList.add("open");
 function closeSide() { $("#app").classList.remove("open"); }
 $("#menu").onclick = openSide;
 $("#veil").onclick = closeSide;
+$("#jump").onclick = () => scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: "smooth" });
+scrollEl.addEventListener("scroll", () => { $("#jump").classList.toggle("show", scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight > 320); }, { passive: true });
+["touchmove", "wheel"].forEach(ev => scrollEl.addEventListener(ev, () => { if (busy) pinnedOff = true; }, { passive: true }));
+document.addEventListener("pointerdown", e => {
+  sfx.unlock();
+  const t = e.target.closest("button,.item"); if (!t || t.disabled) return;
+  const r = t.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2, d = document.createElement("span");
+  d.className = "ripple"; d.style.cssText = "width:" + s + "px;height:" + s + "px;left:" + (e.clientX - r.left - s / 2) + "px;top:" + (e.clientY - r.top - s / 2) + "px";
+  t.appendChild(d); setTimeout(() => d.remove(), 700);
+}, { passive: true });
 
 view.addEventListener("click", e => {
   const copyBtn = e.target.closest(".copy");
@@ -523,7 +753,7 @@ view.addEventListener("click", e => {
 
 /* ---------- boot ---------- */
 if (activeId && !active()) activeId = null;
-renderModels(); renderList(); renderChat(); autosize(); loadModels();
+applyTheme(); buildSettings(); renderModels(); renderList(); renderChat(true); autosize(); loadModels();
 if (!cfg.key) setTimeout(openSettings, 400);
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
