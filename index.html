@@ -52,6 +52,9 @@ footer{width:100%;max-width:784px;margin:0 auto;padding:0 10px max(8px,env(safe-
 #input{flex:1;min-width:0;resize:none;max-height:160px;padding:9px 4px;outline:0}
 #send{background:var(--accent);color:#14122a;font-weight:700}
 #send:disabled{opacity:.35}
+.gen{display:block;width:100%;max-width:520px;border-radius:16px;border:1px solid var(--line);margin-bottom:6px}
+.a a.act{color:var(--muted)}
+#web{font-size:18px;opacity:.45}#web.on{opacity:1;background:#8f84ff33}
 #mic{display:none}
 #mic.show{display:grid}
 #mic.on{color:#ff6b7a;animation:rec 1.2s ease-out infinite}
@@ -85,6 +88,7 @@ dialog input:not([type=checkbox]),dialog textarea{width:100%;background:var(--bg
     <button class="ib" id="snap" aria-label="Take photo"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <textarea id="input" rows="1" placeholder="Message Dizzy AI…"></textarea>
     <button class="ib" id="mic" aria-label="Voice input"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="ib" id="web" aria-label="Always search the web">🌐</button>
     <button class="ib" id="send" aria-label="Send">↑</button>
   </div>
   <small>Dizzy AI can make mistakes. Check anything important.</small>
@@ -103,6 +107,9 @@ dialog input:not([type=checkbox]),dialog textarea{width:100%;background:var(--bg
   <label for="exa">Exa API key (backup search)</label>
   <input id="exa" type="password" placeholder="Exa key" autocomplete="off">
   <small>Free at dashboard.exa.ai. Used when Tavily runs out or fails. Wikipedia is the last fallback and needs no key.</small>
+  <label for="poll">Pollinations key (image generation)</label>
+  <input id="poll" type="password" placeholder="sk_…" autocomplete="off">
+  <small>Free at enter.pollinations.ai. If images fail, Dizzy draws them with code instead.</small>
   <label><input id="search" type="checkbox"> Search the web when needed</label>
   <label for="sys">Personality</label>
   <textarea id="sys" rows="4"></textarea>
@@ -134,12 +141,13 @@ const NO_TEXT = "(The user sent this image with no message. React to it naturall
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (n, x) => n === "full" || n === "status" ? undefined : x)); } catch {} };
 let chats = get("dizzy2.chats", []), activeId = get("dizzy2.active", null);
-const cfg = Object.assign({ key: "", tavily: "", exa: "", search: true, model: TEXT_MODELS[0], system: SYS, temp: 0.7, sound: true }, get("dizzy2.cfg", {}));
+const cfg = Object.assign({ key: "", tavily: "", exa: "", poll: "", search: true, always: false, model: TEXT_MODELS[0], system: SYS, temp: 0.7, sound: true }, get("dizzy2.cfg", {}));
 if (/^llama-3\.[13]-/.test(cfg.model)) cfg.model = TEXT_MODELS[0];
 let pics = [], ctrl = null, audio;
 const active = () => chats.find(c => c.id === activeId);
 const save = () => { put("dizzy2.chats", chats); put("dizzy2.active", activeId); put("dizzy2.cfg", cfg); };
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const FRESH = /\b(latest|newest|current(ly)?|right now|today|tonight|yesterday|this (week|month|year|season)|recent(ly)?|news|season|update[ds]?|patch|releases?|released|new|upcoming|price|score|weather|who won|trending|20(2[4-9]))\b/i;
 const today = () => new Date().toLocaleDateString("en-US", { dateStyle: "full" });
 const headers = () => ({ "Content-Type": "application/json", Authorization: "Bearer " + cfg.key });
 
@@ -195,7 +203,9 @@ function render(stick = true) {
     msgs.map((m, i) => {
       if (m.role === "user") return `<div class="u">${(m.attachments || []).map(a => `<img src="${a.data}">`).join("")}${m.attachments ? "<br>" : ""}${esc(m.content.trim())}</div>`;
       const last = i === msgs.length - 1;
-      const body = m.content ? md(m.content) : ctrl && last ? dots(m.status || "Thinking…") : "";
+      const src = m.image ? imgSrc(m.image) : m.svg ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(m.svg) : "";
+      const body = (src ? `<img class="gen" src="${esc(src)}" alt="">${m.image ? `<a class="act" href="${esc(src)}" target="_blank" rel="noopener">Open full size</a>` : ""}` : "") +
+        (m.content ? md(m.content) : !src && ctrl && last ? dots(m.status || "Thinking…") : "");
       const acts = ctrl && last ? "" : `<button class="act" data-a="copy" data-i="${i}">Copy</button>${last ? '<button class="act" data-a="redo">Regenerate</button>' : ""}`;
       return `<div class="a">${body}${sources(m.sources)}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${acts}</div>`;
     }).join("");
@@ -236,10 +246,11 @@ async function planSearch(history, say) {
       model: TEXT_MODELS[1], temperature: 0, max_completion_tokens: 400, reasoning_effort: "low",
       messages: [{ role: "system", content: `Today is ${today()}. Decide whether the user's last message needs fresh information from the web: recent news, the latest version/season/update of something, new releases, prices, scores, or anything that changes over time or may have happened after 2024. If yes, reply with ONLY one short search query. If not (casual chat, code, math, general knowledge), reply with ONLY: NONE` }, ...ctx]
     }, say);
-    if (!res.ok) return null;
+    if (!res.ok) return;
     const q = ((await res.json()).choices?.[0]?.message?.content || "").trim().replace(/^["']|["']$/g, "");
-    return !q || /^none\b/i.test(q) ? null : q.slice(0, 200);
-  } catch (e) { if (e.name === "AbortError") throw e; return null; }
+    if (!q) return;
+    return /^none\b/i.test(q) ? null : q.slice(0, 200);
+  } catch (e) { if (e.name === "AbortError") throw e; }
 }
 const httpErr = r => new Error([401, 403].includes(r.status) ? "key rejected" : [402, 429, 432].includes(r.status) ? "limit reached" : "error " + r.status);
 async function searchTavily(q) {
@@ -289,15 +300,63 @@ function pin() {
   if (u) log.scrollTop += u.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
 }
 
+/* ---------- image generation: Pollinations (Flux), with an SVG-by-code fallback ---------- */
+const IMG = /\b(draw|generate|create|make|paint|design|imagine|render|sketch)\b[^.?!\n]{0,60}\b(images?|pictures?|pics?|photos?|drawing|illustration|art|artwork|logo|wallpaper|poster|portrait|painting|sketch|icon)\b|\bdraw (me|a|an)\b/i;
+const CODEY = /\b(code|script|function|html|css|python|javascript|canvas|program|svg)\b/i;
+const wantsImage = t => /^\/(imagine|image)\b/i.test(t) || (IMG.test(t) && !CODEY.test(t));
+const imgSrc = u => u + (cfg.poll ? "&key=" + encodeURIComponent(cfg.poll) : "");
+const preload = src => new Promise((ok, no) => {
+  const i = new Image(), t = setTimeout(() => no(), 90000);
+  i.onload = () => { clearTimeout(t); ok(); };
+  i.onerror = () => { clearTimeout(t); no(); };
+  ctrl.signal.addEventListener("abort", () => { clearTimeout(t); i.src = ""; no(new DOMException("Aborted", "AbortError")); }, { once: true });
+  i.src = src;
+});
+async function drawSvg(prompt, say) {
+  try {
+    const res = await groqFetch({
+      model: TEXT_MODELS[0], temperature: 0.7, max_completion_tokens: 6000, reasoning_effort: "low",
+      messages: [{ role: "system", content: 'You are an SVG artist. Draw the described image as ONE complete, detailed, beautiful SVG with viewBox="0 0 800 800": gradients, layered shapes, soft shadows, depth. No text unless asked. Reply with ONLY the <svg>…</svg> code, no markdown.' }, { role: "user", content: prompt }]
+    }, say);
+    if (!res.ok) return "";
+    const m = ((await res.json()).choices?.[0]?.message?.content || "").match(/<svg[\s\S]*<\/svg>/i);
+    return m ? m[0] : "";
+  } catch (e) { if (e.name === "AbortError") throw e; return ""; }
+}
+async function makeImage(msg, history, say) {
+  let prompt = history[history.length - 1].content.replace(/^\/(imagine|image)\s*/i, "");
+  say("Writing a detailed image prompt…");
+  try {
+    const res = await groqFetch({
+      model: TEXT_MODELS[1], temperature: 0.8, max_completion_tokens: 600, reasoning_effort: "low",
+      messages: [{ role: "system", content: "Turn the user's request into ONE vivid English image-generation prompt (40-70 words): subject, setting, style, lighting, composition, quality terms. Use the earlier chat for context. Reply with ONLY the prompt." },
+        ...history.slice(-6).filter(m => m.content || m.prompt).map(m => ({ role: m.role, content: (m.content || "[Generated image: " + m.prompt + "]").slice(0, 500) }))]
+    }, say);
+    if (res.ok) { const t = ((await res.json()).choices?.[0]?.message?.content || "").trim(); if (t) prompt = t.slice(0, 700); }
+  } catch (e) { if (e.name === "AbortError") throw e; }
+  msg.prompt = prompt;
+  say("Generating your image…");
+  const url = "https://gen.pollinations.ai/image/" + encodeURIComponent(prompt) + "?model=flux&width=1024&height=1024&nologo=true&seed=" + Math.floor(Math.random() * 1e6);
+  try { await preload(imgSrc(url)); msg.image = url; }
+  catch (e) {
+    if (e?.name === "AbortError") throw e;
+    say("Image service failed, drawing it with code instead…");
+    msg.svg = await drawSvg(prompt, say);
+    if (!msg.svg) throw new Error("Couldn’t make an image right now. Please try again.");
+    msg.note = "The image service wasn’t available, so I drew this with code.";
+  }
+  beep(880); navigator.vibrate?.(20);
+}
+
 async function reply(chat) {
   const history = chat.messages.slice();
   const msg = { role: "assistant", content: "" };
   chat.messages.push(msg);
   const recent = history.slice(-5);
   const pic = [...recent].reverse().find(m => m.attachments?.length);
-  const list = (pic ? recent : history.slice(-20)).filter(m => m === pic || m.content).map(m => ({
+  const list = (pic ? recent : history.slice(-20)).filter(m => m === pic || m.content || m.prompt).map(m => ({
     role: m.role,
-    content: m !== pic ? m.content : [
+    content: m !== pic ? (m.content || "[Generated image: " + m.prompt + "]") : [
       { type: "text", text: m.content || NO_TEXT },
       ...m.attachments.slice(0, 3).map(a => ({ type: "image_url", image_url: { url: a.full || a.data } }))
     ]
@@ -306,11 +365,19 @@ async function reply(chat) {
   const el = log.lastElementChild;
   el.style.minHeight = log.clientHeight * 0.75 + "px"; pin();
   const say = t => { msg.status = t; if (!msg.content) el.innerHTML = dots(t); };
+  const imgMode = !pic && wantsImage(history[history.length - 1].content);
   try {
+   if (imgMode) await makeImage(msg, history, say); else {
     let extra = "";
     if (!pic && cfg.search) {
-      say("Deciding if I need to search…");
-      const q = await planSearch(history, say);
+      const last = history[history.length - 1].content;
+      let q;
+      if (cfg.always || FRESH.test(last)) q = last.slice(0, 200);
+      else {
+        say("Deciding if I need to search…");
+        q = await planSearch(history, say);
+        if (q === undefined) q = /\?\s*$/.test(last) ? last.slice(0, 200) : null;
+      }
       if (q) {
         say("Searching the web for “" + q + "”…");
         const { results, notes } = await webSearch(q);
@@ -326,7 +393,7 @@ async function reply(chat) {
     }
     const body = {
       model: pic ? VISION : cfg.model, stream: true, temperature: pic ? 0.6 : cfg.temp,
-      messages: [{ role: "system", content: cfg.system + (pic ? "\n\n" + RULES : "") + extra }, ...list],
+      messages: [{ role: "system", content: cfg.system + (cfg.search && !pic ? "\n\nThis app has live web search built in. Never claim you cannot browse or lack internet access. If no search results are included below, answer from your own knowledge and say it may be out of date." : "") + (pic ? "\n\n" + RULES : "\n\nThis app can generate images. If the user wants one, tell them to ask like: draw an image of …") + extra }, ...list],
       ...(pic && { reasoning_effort: "low", reasoning_format: "hidden", max_completion_tokens: 3000 })
     };
     const res = await groqFetch(body, say);
@@ -347,11 +414,12 @@ async function reply(chat) {
       }
     }
     beep(880); navigator.vibrate?.(20);
+   }
   } catch (e) {
     if (e.name !== "AbortError") msg.error = e.message === "Failed to fetch" ? "Couldn’t reach Groq. Check your connection." : e.message;
   }
   ctrl = null; delete msg.status;
-  if (!msg.content && !msg.error) chat.messages.pop();
+  if (!msg.content && !msg.error && !msg.image && !msg.svg) chat.messages.pop();
   const st = log.scrollTop;
   setSend(); save(); render(false); log.scrollTop = st;
 }
@@ -469,13 +537,13 @@ async function loadModels() {
 }
 
 function openSettings() {
-  $("#key").value = cfg.key; $("#tav").value = cfg.tavily; $("#exa").value = cfg.exa; $("#search").checked = cfg.search;
+  $("#key").value = cfg.key; $("#tav").value = cfg.tavily; $("#exa").value = cfg.exa; $("#poll").value = cfg.poll; $("#search").checked = cfg.search;
   $("#sys").value = cfg.system; $("#temp").value = cfg.temp; $("#sound").checked = cfg.sound;
   $("#settings").showModal();
 }
 $("#settings").onclose = () => {
   cfg.key = $("#key").value.trim().replace(/^Gsk_/, "gsk_");
-  cfg.tavily = $("#tav").value.trim(); cfg.exa = $("#exa").value.trim(); cfg.search = $("#search").checked;
+  cfg.tavily = $("#tav").value.trim(); cfg.exa = $("#exa").value.trim(); cfg.poll = $("#poll").value.trim(); cfg.search = $("#search").checked;
   cfg.system = $("#sys").value; cfg.temp = +$("#temp").value; cfg.sound = $("#sound").checked;
   save(); loadModels();
 };
@@ -508,6 +576,9 @@ $("#input").oninput = grow;
 $("#input").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!ctrl) send(); } };
 $("#send").onclick = send;
 
+const paintWeb = () => $("#web").classList.toggle("on", cfg.always);
+$("#web").onclick = () => { cfg.always = !cfg.always; save(); paintWeb(); };
+paintWeb();
 loadModels(); setSend(); render();
 if (!cfg.key) openSettings();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
